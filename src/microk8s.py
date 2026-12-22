@@ -34,11 +34,50 @@ def install(channel: str = charm_config.SNAP_CHANNEL):
     cmd = ["snap", "install", "microk8s", "--classic", "--channel", channel]
 
     util.ensure_call(cmd)
+    remove_locked_feature_gates(channel)
 
 
 def _refresh(channel: str):
     LOG.info("Refresh MicroK8s to channel %s", channel)
     util.ensure_call(["snap", "refresh", "microk8s", "--channel", channel])
+    remove_locked_feature_gates(channel)
+
+
+def remove_locked_feature_gates(channel: str = "latest/edge"):
+    """Remove feature-gate settings that Kubernetes 1.38 no longer permits."""
+    target_minor = _target_minor(channel)
+    if target_minor is not None and target_minor < 38:
+        return
+
+    path = snap_data_dir() / "args" / "kube-apiserver"
+    if not path.exists():
+        return
+
+    contents = path.read_text()
+    lines = []
+    changed = False
+    for line in contents.splitlines(keepends=True):
+        argument = line.rstrip("\r\n")
+        suffix = "\r\n" if line.endswith("\r\n") else "\n" if line.endswith("\n") else ""
+        prefix = "--feature-gates="
+        if not argument.startswith(prefix):
+            lines.append(line)
+            continue
+
+        gates = argument.replace(prefix, "", 1).split(",")
+        kept_gates = [gate for gate in gates if gate.strip() != "WatchList=false"]
+        if len(kept_gates) == len(gates):
+            lines.append(line)
+            continue
+
+        changed = True
+        if kept_gates:
+            lines.append(f"{prefix}{','.join(kept_gates)}{suffix}")
+
+    if changed:
+        LOG.info("Remove obsolete WatchList feature gate from kube-apiserver arguments")
+        util.ensure_file(path, "".join(lines))
+        util.ensure_call(["snap", "restart", "microk8s.daemon-kubelite"])
 
 
 def _version_minor(version: str) -> Optional[int]:

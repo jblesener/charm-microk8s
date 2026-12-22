@@ -21,7 +21,7 @@ options:
       MicroK8s snap channel to install and upgrade to.
 
       Supported values are latest/edge and Kubernetes stable tracks from
-      1.28/stable through 1.36/stable. Shorthand stable tracks such as
+      1.28/stable through 1.38/stable. Shorthand stable tracks such as
       "1.35" are accepted and normalized to "1.35/stable".
     default: "1.35/stable"
     type: string

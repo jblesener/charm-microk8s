@@ -94,6 +94,7 @@ def test_microk8s_channel_validation():
     assert charm_config.validate_channel("1.28/stable") == "1.28/stable"
     assert charm_config.validate_channel("1.35") == "1.35/stable"
     assert charm_config.validate_channel("1.36/stable") == "1.36/stable"
+    assert charm_config.validate_channel("1.38") == "1.38/stable"
 
     with pytest.raises(ValueError, match="channel must be one of"):
         charm_config.validate_channel("1.27/stable")
@@ -111,6 +112,52 @@ def test_microk8s_wait_ready(ensure_call: mock.MagicMock):
     ensure_call.assert_called_once_with(
         ["microk8s", "status", "--wait-ready", "--timeout=5"], capture_output=True
     )
+
+
+@mock.patch("microk8s.snap_data_dir")
+@mock.patch("util.ensure_call")
+def test_microk8s_remove_locked_feature_gates(
+    ensure_call: mock.MagicMock, snap_data_dir: mock.MagicMock, tmp_path: Path
+):
+    snap_data_dir.return_value = tmp_path
+    args_dir = tmp_path / "args"
+    args_dir.mkdir()
+    kube_apiserver = args_dir / "kube-apiserver"
+    kube_apiserver.write_text(
+        "--authorization-mode=Node,RBAC\n"
+        "--feature-gates=FeatureA=true, WatchList=false,FeatureB=false\n"
+        "--feature-gates=WatchList=false\n"
+    )
+
+    microk8s.remove_locked_feature_gates("1.38/stable")
+
+    assert kube_apiserver.read_text() == (
+        "--authorization-mode=Node,RBAC\n" "--feature-gates=FeatureA=true,FeatureB=false\n"
+    )
+    ensure_call.assert_called_once_with(["snap", "restart", "microk8s.daemon-kubelite"])
+
+
+@mock.patch("microk8s.snap_data_dir")
+@mock.patch("util.ensure_call")
+def test_microk8s_remove_locked_feature_gates_unchanged(
+    ensure_call: mock.MagicMock, snap_data_dir: mock.MagicMock, tmp_path: Path
+):
+    snap_data_dir.return_value = tmp_path
+    args_dir = tmp_path / "args"
+    args_dir.mkdir()
+    kube_apiserver = args_dir / "kube-apiserver"
+    contents = "--feature-gates=WatchList=true\n"
+    kube_apiserver.write_text(contents)
+
+    microk8s.remove_locked_feature_gates()
+
+    assert kube_apiserver.read_text() == contents
+    ensure_call.assert_not_called()
+
+    kube_apiserver.write_text("--feature-gates=WatchList=false\n")
+    microk8s.remove_locked_feature_gates("1.37/stable")
+    assert kube_apiserver.read_text() == "--feature-gates=WatchList=false\n"
+    ensure_call.assert_not_called()
 
 
 @mock.patch("util.ensure_call")
