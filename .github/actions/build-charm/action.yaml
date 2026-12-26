@@ -26,3 +26,14 @@ runs:
           exit 1
         fi
         echo "charms=${charms// /,}" >> "$GITHUB_OUTPUT"
+
+    - name: Check that charms include the LXD profile
+      shell: bash
+      run: |
+        IFS=, read -ra charms <<< "${{ steps.charm-paths.outputs.charms }}"
+        for charm in "${charms[@]}"; do
+          if ! unzip -l "$charm" lxd-profile.yaml; then
+            echo "$charm does not include lxd-profile.yaml" >&2
+            exit 1
+          fi
+        done
