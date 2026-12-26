@@ -49,7 +49,6 @@ The steps are to be followed in-order, each task must be completed by the person
   - `git push origin release-1.xx`
 - [ ] **Reviewer**: Ensure `release-1.xx` branch is based on latest changes on master at the time of the release cut.
 - [ ] **Owner**: Create PR to initialize `release-1.xx` branch:
-  - [ ] Update branch from `master` to `release-1.xx` in [.github/workflows/cla-check.yml](../workflows/cla-check.yml)
   - [ ] Update branch from `master` to `release-1.xx` in [.github/workflows/python.yml](../workflows/python.yml)
   - [ ] Update branch from `master` to `release-1.xx` in [.github/workflows/test.yml](../workflows/test.yml)
   - [ ] Update `cancel-in-progress` from `refs/heads/master` to `refs/heads/release-1.xx` in [.github/workflows/test.yml](../workflows/test.yml)
