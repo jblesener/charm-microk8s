@@ -277,7 +277,7 @@ def configure_extra_sans(extra_sans_str: str):
 
     if util.ensure_file(path, new_csr_conf, 0o600, 0, 0):
         LOG.info("Update kube-apiserver certificate with extra SANs %s", extra_sans)
-        util.ensure_call(["microk8s", "refresh-certs", "-e", "server.crt"])
+        util.ensure_snap_service_call(["microk8s", "refresh-certs", "-e", "server.crt"])
 
 
 def configure_hostpath_storage(enable: bool):

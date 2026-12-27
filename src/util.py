@@ -103,6 +103,23 @@ def ensure_call(*args, **kwargs) -> subprocess.CompletedProcess:
     return _ensure_func(run, args, kwargs, subprocess.CalledProcessError)
 
 
+def _run_after_snap_services(*args, **kwargs) -> subprocess.CompletedProcess:
+    """wait for pending snap service changes to finish, then run a command"""
+    try:
+        # the question mark means that it is not an error if there are no changes
+        run(["snap", "watch", "--last=service-control?"], check=False, timeout=120)
+    except subprocess.TimeoutExpired:
+        LOG.warning("timed out waiting for snap service changes to finish")
+
+    return run(*args, **kwargs)
+
+
+def ensure_snap_service_call(*args, **kwargs) -> subprocess.CompletedProcess:
+    """like `ensure_call`, for commands that restart snap services. these commands fail while snapd
+    is still working on another service change, so wait for it to finish before each try"""
+    return _ensure_func(_run_after_snap_services, args, kwargs, subprocess.CalledProcessError)
+
+
 def charm_dir() -> Path:
     """return top-level directory of the charm source code"""
     return Path(__file__).absolute().parent.parent
