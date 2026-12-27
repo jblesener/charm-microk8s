@@ -309,12 +309,12 @@ def test_microk8s_disable_cert_reissue(
 @mock.patch("microk8s.snap_data_dir", autospec=True)
 @mock.patch("util.ensure_file", autospec=True)
 @mock.patch("util.ensure_block", autospec=True)
-@mock.patch("util.ensure_call", autospec=True)
+@mock.patch("util.ensure_snap_service_call", autospec=True)
 @mock.patch("ops_helpers.get_unit_public_address", autospec=True)
 @pytest.mark.parametrize("changed", (True, False))
 def test_microk8s_configure_extra_sans(
     get_unit_public_address: mock.MagicMock,
-    ensure_call: mock.MagicMock,
+    ensure_snap_service_call: mock.MagicMock,
     ensure_block: mock.MagicMock,
     ensure_file: mock.MagicMock,
     snap_data_dir: mock.MagicMock,
@@ -329,7 +329,7 @@ def test_microk8s_configure_extra_sans(
     microk8s.configure_extra_sans([])
     ensure_file.assert_not_called()
     ensure_block.assert_not_called()
-    ensure_call.assert_not_called()
+    ensure_snap_service_call.assert_not_called()
     get_unit_public_address.assert_not_called()
 
     # change config and restart service if something changed
@@ -345,9 +345,11 @@ def test_microk8s_configure_extra_sans(
         tmp_path / "certs" / "csr.conf.template", ensure_block.return_value, 0o600, 0, 0
     )
     if changed:
-        ensure_call.assert_called_once_with(["microk8s", "refresh-certs", "-e", "server.crt"])
+        ensure_snap_service_call.assert_called_once_with(
+            ["microk8s", "refresh-certs", "-e", "server.crt"]
+        )
     else:
-        ensure_call.assert_not_called()
+        ensure_snap_service_call.assert_not_called()
 
     ensure_block.reset_mock()
 

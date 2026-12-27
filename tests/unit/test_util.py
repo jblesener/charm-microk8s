@@ -156,3 +156,21 @@ def test_ensure_func(sleep: mock.MagicMock):
 def test_charm_dir():
     assert (util.charm_dir() / "metadata.yaml").exists()
     assert (util.charm_dir() / "src" / "charm.py").exists()
+
+
+@mock.patch("time.sleep")
+@mock.patch("util.run")
+def test_ensure_snap_service_call(run: mock.MagicMock, sleep: mock.MagicMock):
+    watch = mock.call(["snap", "watch", "--last=service-control?"], check=False, timeout=120)
+
+    # waits for snap service changes before each try
+    run.side_effect = [None, subprocess.CalledProcessError(4, "cmd"), None, "result"]
+    assert util.ensure_snap_service_call(["echo"], input=b"n") == "result"
+    assert run.mock_calls == [watch, mock.call(["echo"], input=b"n")] * 2
+    sleep.assert_called_once_with(2)
+
+    # still runs the command if snap service changes take too long
+    run.reset_mock()
+    run.side_effect = [subprocess.TimeoutExpired("snap", 120), "result"]
+    assert util.ensure_snap_service_call(["echo"]) == "result"
+    assert run.mock_calls == [watch, mock.call(["echo"])]
