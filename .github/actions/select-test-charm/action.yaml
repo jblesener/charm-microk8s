@@ -1,7 +1,10 @@
 name: Select test charm
-description: Normalize the built Ubuntu 22.04 amd64 charm to the path used by integration tests.
+description: Normalize the built amd64 charm for an Ubuntu series to the path used by integration tests.
 
 inputs:
+  series:
+    description: Ubuntu series under test (jammy, noble or resolute).
+    required: true
   artifact-dir:
     description: Directory containing downloaded charm artifacts.
     required: false
@@ -14,14 +17,28 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Select Ubuntu 22.04 amd64 charm
+    - name: Select amd64 charm for ${{ inputs.series }}
       shell: bash
+      env:
+        SERIES: ${{ inputs.series }}
+        ARTIFACT_DIR: ${{ inputs.artifact-dir }}
+        OUTPUT_PATH: ${{ inputs.output-path }}
       run: |
+        case "$SERIES" in
+          jammy) version=22.04 ;;
+          noble) version=24.04 ;;
+          resolute) version=26.04 ;;
+          *)
+            echo "Unknown series '$SERIES'" >&2
+            exit 1
+            ;;
+        esac
         shopt -s nullglob
-        charms=( "${{ inputs.artifact-dir }}"/*22.04*amd64*.charm )
+        charms=( "$ARTIFACT_DIR"/*"$version"*amd64*.charm )
         if (( ${#charms[@]} != 1 )); then
-          echo "Expected exactly one Ubuntu 22.04 amd64 charm, found ${#charms[@]}" >&2
-          printf '%s\n' "${{ inputs.artifact-dir }}"/*.charm >&2
+          echo "Expected exactly one Ubuntu $version amd64 charm, found ${#charms[@]}" >&2
+          printf '%s\n' "$ARTIFACT_DIR"/*.charm >&2
           exit 1
         fi
-        cp "${charms[0]}" "${{ inputs.output-path }}"
+        echo "Selected ${charms[0]}"
+        cp "${charms[0]}" "$OUTPUT_PATH"

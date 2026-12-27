@@ -10,6 +10,7 @@ import config
 import jubilant
 
 from conftest import (
+    base_for_series,
     deploy_microk8s,
     get_unit_name,
     microk8s_kubernetes_cloud_and_model,
@@ -18,6 +19,10 @@ from conftest import (
 )
 
 LOG = logging.getLogger(__name__)
+
+# NOTE(neoaggelos/2023-09-17): grafana-agent needs libssl.so.3.
+# grafana-agent is a subordinate, so it must be deployed with the same base as microk8s.
+SERIES = "jammy"
 
 
 def test_cos(juju: jubilant.Juju, charm_config: dict):
@@ -28,8 +33,7 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
             app="microk8s",
             charm_config=charm_config,
             extra_config={"hostpath_storage": True},
-            # NOTE(neoaggelos/2023-09-17): grafana-agent needs libssl.so.3.
-            series="jammy",
+            series=SERIES,
         )
         wait_for_apps(juju, ["microk8s"], timeout=20 * 60)
 
@@ -38,6 +42,7 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
             config.MK8S_GRAFANA_AGENT_CHARM,
             channel=config.MK8S_GRAFANA_AGENT_CHANNEL,
             app="grafana-agent",
+            base=base_for_series(SERIES),
         )
         juju.integrate("microk8s", "grafana-agent")
         wait_for_apps(juju, ["microk8s", "grafana-agent"], raise_on_error=False)
