@@ -23,6 +23,8 @@ This charm deploys and manages a MicroK8s cluster. It can handle scaling up and 
 
 Make sure to account for extra requirements depending on the workload you are planning to deploy.
 
+**Juju 4 on LXD**: MicroK8s does not install in LXD containers with Juju 4.1.0, because that version does not apply the LXD profile of the charm. Use Juju 3.6 to deploy on LXD.
+
 ```bash
 juju deploy microk8s-ng --constraints 'cores=2 mem=4G'
 ```
