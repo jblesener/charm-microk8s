@@ -18,6 +18,8 @@ from conftest import (
 
 LOG = logging.getLogger(__name__)
 
+DNS_MANIFEST = "/snap/microk8s/current/addons/core/addons/dns/coredns.yaml"
+
 DNS_TEST = "microk8s kubectl run -it --rm debug --image=busybox:1.28.4 --restart=Never -- nslookup google.com"
 
 
@@ -34,8 +36,19 @@ def test_core_dns(juju: jubilant.Juju, charm_config: dict):
 
     unit = get_unit_name(juju, "microk8s")
 
+    # MicroK8s comes with its own CoreDNS, which conflicts with the coredns charm. Do not use
+    # "microk8s disable dns", as it stops half way if the pod takes over a minute to terminate.
+    rc, stdout, stderr = run_unit(
+        juju, unit, f"microk8s kubectl delete -f {DNS_MANIFEST} --ignore-not-found --timeout=300s"
+    )
+    assert rc == 0, f"failed to remove the CoreDNS of MicroK8s {stdout=} {stderr=}"
+
     # bootstrap a juju cloud on the deployed microk8s
     with microk8s_kubernetes_cloud_and_model(juju, "microk8s") as (k8s_juju, model_name):
+        # Relating with coredns restarts the Kubernetes API server, which can fail a hook of the
+        # coredns charm. Retry failed hooks, like Juju does by default, as CI disables it.
+        k8s_juju.model_config({"automatically-retry-hooks": True})
+
         LOG.info("Deploy CoreDNS")
         k8s_juju.deploy(
             config.MK8S_COREDNS_CHARM,
@@ -54,7 +67,7 @@ def test_core_dns(juju: jubilant.Juju, charm_config: dict):
             juju.integrate("microk8s", "coredns")
             wait_for_apps(juju, ["microk8s"])
 
-            wait_for_apps(k8s_juju, ["coredns"])
+            wait_for_apps(k8s_juju, ["coredns"], raise_on_error=False)
 
             for _ in range(10):
                 rc, stdout, stderr = run_unit(juju, unit, DNS_TEST)

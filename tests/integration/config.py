@@ -65,13 +65,13 @@ MK8S_TRAEFIK_K8S_CHARM = os.getenv("MK8S_TRAEFIK_K8S_CHARM", "ch:traefik-k8s")
 #   - 'edge'                    <-- install charm from 'edge' channel
 MK8S_TRAEFIK_K8S_CHANNEL = os.getenv("MK8S_TRAEFIK_K8S_CHANNEL", "edge")
 
-# MK8S_HELLO_KUBECON_CHARM is the hello-kubecon charm for the ingress integration tests.
-#   - 'ch:hello-kubecon'        <-- install charm 'hello-kubecon' from CharmHub
-MK8S_HELLO_KUBECON_CHARM = os.getenv("MK8S_HELLO_KUBECON_CHARM", "ch:hello-kubecon")
+# MK8S_CATALOGUE_CHARM is the catalogue-k8s charm for the ingress integration tests.
+#   - 'ch:catalogue-k8s'        <-- install charm 'catalogue-k8s' from CharmHub
+MK8S_CATALOGUE_CHARM = os.getenv("MK8S_CATALOGUE_CHARM", "ch:catalogue-k8s")
 
-# MK8S_HELLO_KUBECON_CHANNEL is the CharmHub channel to use for the hello-kubecon charm.
-#   - 'edge'                    <-- install charm from 'edge' channel
-MK8S_HELLO_KUBECON_CHANNEL = os.getenv("MK8S_HELLO_KUBECON_CHANNEL", "edge")
+# MK8S_CATALOGUE_CHANNEL is the CharmHub channel to use for the catalogue-k8s charm.
+#   - '2/stable'                <-- install charm from '2/stable' channel
+MK8S_CATALOGUE_CHANNEL = os.getenv("MK8S_CATALOGUE_CHANNEL", "2/stable")
 
 # MK8S_GRAFANA_AGENT_CHARM is the grafana-agent charm for the observability integration tests.
 #   - 'ch:grafana-agent'       <-- install charm 'grafana-agent' from CharmHub

@@ -5,9 +5,11 @@
 
 import json
 import logging
+import time
 
 import config
 import jubilant
+import pytest
 
 from conftest import (
     base_for_series,
@@ -23,6 +25,18 @@ LOG = logging.getLogger(__name__)
 # NOTE(neoaggelos/2023-09-17): grafana-agent needs libssl.so.3.
 # grafana-agent is a subordinate, so it must be deployed with the same base as microk8s.
 SERIES = "jammy"
+
+MAX_TRIES = 60
+RETRY_DELAY = 5
+
+
+def wait_for_unrelated_grafana_agent(juju: jubilant.Juju):
+    """grafana-agent is blocked until it is related to the observability stack"""
+    juju.wait(
+        lambda status: jubilant.all_active(status, "microk8s")
+        and jubilant.all_blocked(status, "grafana-agent"),
+        timeout=20 * 60,
+    )
 
 
 def test_cos(juju: jubilant.Juju, charm_config: dict):
@@ -45,7 +59,7 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
             base=base_for_series(SERIES),
         )
         juju.integrate("microk8s", "grafana-agent")
-        wait_for_apps(juju, ["microk8s", "grafana-agent"], raise_on_error=False)
+        wait_for_unrelated_grafana_agent(juju)
 
     microk8s_unit = get_unit_name(juju, "microk8s")
 
@@ -97,7 +111,7 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
                 'up{job="kube-proxy"} > 0',
                 'up{job="kube-state-metrics"} > 0',
             ]:
-                while True:
+                for _ in range(MAX_TRIES):
                     try:
                         rc, stdout, stderr = run_unit(
                             juju,
@@ -122,6 +136,9 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
 
                     except (ValueError, json.JSONDecodeError, KeyError) as exc:
                         LOG.warning("%s failed: %s\ncurl: %s", query, exc, (rc, stdout, stderr))
+                        time.sleep(RETRY_DELAY)
+                else:
+                    pytest.fail(f"no data for query {query}")
 
             LOG.info("Success! Starting teardown of the environment")
 
@@ -129,9 +146,9 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
             juju.remove_relation("grafana-agent:grafana-dashboards-provider", "grafana", force=True)
             juju.remove_relation("grafana-agent:send-remote-write", "prometheus", force=True)
             juju.remove_relation("grafana-agent:logging-consumer", "loki", force=True)
-            wait_for_apps(juju, ["grafana-agent"])
+            wait_for_unrelated_grafana_agent(juju)
 
             juju.cli("remove-saas", "prometheus")
             juju.cli("remove-saas", "loki")
             juju.cli("remove-saas", "grafana")
-            wait_for_apps(juju, ["grafana-agent"])
+            wait_for_unrelated_grafana_agent(juju)
