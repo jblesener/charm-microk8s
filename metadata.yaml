@@ -15,7 +15,7 @@ description: |
 maintainers:
   - https://github.com/jblesener
 
-docs: https://discourse.charmhub.io/t/charmed-microk8s-documentation/10993
+docs: https://github.com/jblesener/charm-microk8s/blob/master/docs/README.md
 source:
   - https://github.com/jblesener/charm-microk8s
   - https://github.com/canonical/microk8s
