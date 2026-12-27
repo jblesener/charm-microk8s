@@ -12,18 +12,15 @@ tox -e unit
 
 ### Run integration tests
 
-Integration tests require a registered Juju controller. Juju versions 3.6 and 4.x are supported.
+Integration tests need LXD, and a Juju controller on it. Use Juju 3.6: MicroK8s does not install on LXD with Juju 4.1.0, so the `integration-4` environment, for Juju 4, is expected to fail for now.
 
 ```bash
-# for juju 3.6
 sudo snap install juju --channel 3.6/stable
 juju bootstrap lxd
-tox -e integration-3
 
-# for juju 4.x
-sudo snap install juju --channel 4/stable
-juju bootstrap lxd
-tox -e integration-4
+# test a charm that you built before, on the Ubuntu version it was built for
+export MK8S_CHARM=./microk8s-ng_ubuntu@22.04-amd64.charm MK8S_SERIES=jammy
+tox -e integration-3 -- -k test_microk8s_cluster
 ```
 
 The default configuration for the integration tests is to build the charm and run a single test for the current MicroK8s stable version. Refer to [tests/integration/config.py](../tests/integration/config.py) for more options.
@@ -33,12 +30,14 @@ The default configuration for the integration tests is to build the charm and ru
 When making local changes and deploying the charm:
 
 ```bash
-# build the charm (microk8s-ng_ubuntu-22.04-amd64_ubuntu-24.04-amd64_ubuntu-26.04-amd64.charm)
-sudo charmcraft pack --destructive-mode
+# build the charm for one Ubuntu version (omit --platform to build all of them)
+charmcraft pack --platform ubuntu@22.04:amd64
 
-# refresh the application 'application' from the local charm file
-juju refresh microk8s --path ./microk8s-ng*.charm
+# refresh the application 'microk8s' from the local charm file
+juju refresh microk8s --path ./microk8s-ng_ubuntu@22.04-amd64.charm
 ```
+
+The charm file must match the Ubuntu version that the application was deployed on.
 
 Note that blocked units will not be refreshed automatically, you will have to do one of the following:
 
@@ -53,7 +52,7 @@ Note that blocked units will not be refreshed automatically, you will have to do
 A typical scenario will have a control plane (`microk8s`) and a worker (`microk8s-worker`) application installed and related as shown below. The watch command can be used to keep an eye on the cluster state while testing (e.g. adding, removing nodes)
 
 ```bash
-$ watch -d -c 'juju status --color --relations; juju run --unit microk8s/leader -- "microk8s kubectl get node -A -o wide; cat /var/snap/microk8s/current/var/kubernetes/backend/cluster.yaml"'
+$ watch -d -c 'juju status --color --relations; juju exec --unit microk8s/leader -- "microk8s kubectl get node -A -o wide; cat /var/snap/microk8s/current/var/kubernetes/backend/cluster.yaml"'
 
 Model    Controller  Cloud/Region  Version  SLA          Timestamp
 default  ds          devstack/KHY  2.9.38   unsupported  00:35:02+03:00
@@ -76,10 +75,10 @@ Machine  State    Address         Inst id                               Series  
 5        started  172.16.101.148  c62373d9-a712-4eab-837d-83ed83fb8ffe  jammy   nova  ACTIVE
 8        started  172.16.101.10   51f75da0-e404-41e9-b45b-9e77f8ecec78  jammy   nova  ACTIVE
 
-Relation provider           Requirer                  Interface      Type     Message
-microk8s-worker:peer        microk8s-worker:peer      microk8s-peer  peer
-microk8s:microk8s-provides  microk8s-worker:microk8s  microk8s-info  regular
-microk8s:peer               microk8s:peer             microk8s-peer  peer
+Relation provider     Requirer                       Interface      Type     Message
+microk8s-worker:peer  microk8s-worker:peer           microk8s-peer  peer
+microk8s:workers      microk8s-worker:control-plane  microk8s-info  regular
+microk8s:peer         microk8s:peer                  microk8s-peer  peer
 
 NAME                    STATUS   ROLES    AGE   VERSION   INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
 juju-77cee6-default-8   Ready    <none>   18m   v1.26.4   172.16.101.10    <none>        Ubuntu 22.04.5 LTS   5.15.0-148-generic  containerd://1.6.15
@@ -110,7 +109,7 @@ juju debug-log --include unit-microk8s-3
 
 #### Relation data
 
-For more details, see https://juju.is/docs/sdk/integration. The important details
+For more details, see https://canonical.com/juju/docs/ops/latest/. The important details
 
 - Inspect relation data with `juju show-unit microk8s/3`
 - All units can read-write their own data (`relation.data[self.unit]`)
@@ -122,7 +121,7 @@ For more details, see https://juju.is/docs/sdk/integration. The important detail
 Unit state is stored in Juju for persistence. While debugging, you can inspect with:
 
 ```bash
-$ juju run --unit microk8s/3 -- state-get
+$ juju exec --unit microk8s/3 -- state-get
 '#notices#': |
   []
 MicroK8sCharm/StoredStateData[_state]: |

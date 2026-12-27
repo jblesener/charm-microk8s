@@ -2,66 +2,84 @@
 
 ## (User) Getting Started
 
-This section describes how to deploy a single-node MicroK8s cluster with COS, and then relate MicroK8s with COS to get metrics, logs and dashboards for the cluster.
+This section describes how to deploy a single-node MicroK8s cluster, run the Canonical Observability Stack (COS Lite) on it, and connect the two to get metrics, logs and dashboards for the cluster.
+
+You need a Juju 3.6 controller, and a machine with at least 4 CPU cores and 12 GB of memory for the MicroK8s unit.
+
+The charm only sends metrics from control plane nodes, not from workers.
 
 ### Deploy MicroK8s
 
 ```bash
-# Add a machine model and deploy MicroK8s
 juju add-model microk8s
-juju deploy microk8s-ng microk8s --channel edge --config hostpath_storage=true --constraints 'mem=8G'
+juju deploy microk8s-ng microk8s --channel edge --base ubuntu@22.04 --config hostpath_storage=true --constraints 'cores=4 mem=12G root-disk=40G'
 juju expose microk8s
-
-# Add MicroK8s as Kubernetes cloud to Juju
-juju exec --unit microk8s/leader -- microk8s config | juju add-k8s k8s --controller "$(juju controller-config controller-name)"
 ```
 
-### Deploy cos-lite
+Wait until `juju status` shows the unit as `active`.
+
+### Add MicroK8s to Juju as a Kubernetes cloud
+
+This lets Juju deploy Kubernetes charms on the cluster. The `microk8s` application needs `hostpath_storage=true`, as above, and the controller must be able to reach the unit.
 
 ```bash
-# Add a Kubernetes model and deploy MetalLB for LoadBalancer support
-juju add-model metallb-system k8s
-juju deploy metallb-controller --config iprange=10.43.5.10-10.43.5.20
-juju deploy metallb-speaker
+CONTROLLER=$(juju controller-config controller-name)
+juju exec --unit microk8s/leader -- microk8s config | juju add-k8s k8s --client --controller "$CONTROLLER"
+```
 
-# Add a Kubernetes model and deploy cos-lite
+### Deploy COS Lite
+
+COS Lite needs a load balancer. MetalLB provides one, using a range of IP addresses that you choose. The range must not be in use on your network.
+
+```bash
+# Add a Kubernetes model and deploy MetalLB
+juju add-model metallb-system k8s
+juju deploy metallb --trust --config iprange=10.43.5.10-10.43.5.20
+
+# Add a Kubernetes model and deploy COS Lite
 juju add-model observability k8s
 juju deploy cos-lite --trust --channel edge
 
-# Expose metrics, logs and dashboards relations
+# Offer the metrics, logs and dashboards endpoints to other models
 juju offer prometheus:receive-remote-write prometheus
 juju offer loki:logging loki
 juju offer grafana:grafana-dashboard grafana
 ```
 
-### Integrate MicroK8s with COS
+Wait until all applications are `active`. This can take 15 minutes or more.
+
+### Integrate MicroK8s with COS Lite
 
 ```bash
-# Switch to 'microk8s' model and configure cross-model relations
+# Switch to the 'microk8s' model and use the offers
 juju switch microk8s
 juju consume admin/observability.prometheus prometheus
 juju consume admin/observability.loki loki
 juju consume admin/observability.grafana grafana
 
-# Deploy grafana-agent and integrate grafana-agent with COS
-juju deploy grafana-agent --channel edge
+# Deploy grafana-agent, with the same base as MicroK8s
+juju deploy grafana-agent --channel edge --base ubuntu@22.04
+
+# Integrate MicroK8s with grafana-agent
+juju integrate microk8s:cos-agent grafana-agent:cos-agent
+
+# Integrate grafana-agent with COS Lite
 juju integrate grafana-agent prometheus
 juju integrate grafana-agent loki
 juju integrate grafana-agent grafana
-
-# Integrate MicroK8s with grafana-agent
-juju integrate microk8s grafana-agent
 ```
+
+`grafana-agent` stays `blocked` until it is integrated with COS Lite.
 
 ### Access Grafana
 
 Retrieve the admin password for Grafana using:
 
 ```bash
-juju run --wait -m observability grafana/0 get-admin-password
+juju run -m observability grafana/leader get-admin-password
 ```
 
-Then, if the LoadBalancer IP is not reachable from your host, create a local port forward:
+Then, if the LoadBalancer IP is not reachable from your host, create a local port forward. `10.43.5.10` is the address that MetalLB gave to Traefik:
 
 ```bash
 juju ssh -m microk8s microk8s/leader -L 8000:10.43.5.10:80

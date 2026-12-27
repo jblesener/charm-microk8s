@@ -4,11 +4,11 @@
 
 ```bash
 # deploy 3 control plane nodes, 3 worker nodes
-juju deploy microk8s-ng microk8s -n 3
-juju deploy microk8s-ng microk8s-worker -n 3 --config role=worker
+juju deploy microk8s-ng microk8s --channel edge -n 3
+juju deploy microk8s-ng microk8s-worker --channel edge -n 3 --config role=worker
 
 # connect worker nodes to the control plane
-juju integrate microk8s:microk8s-provides microk8s-worker:microk8s
+juju integrate microk8s:workers microk8s-worker:control-plane
 ```
 
 The control plane nodes will automatically form a 3-node cluster. The worker nodes will stay in a waiting state until they are related to the control plane.
@@ -30,8 +30,8 @@ The control plane nodes will automatically form a 3-node cluster. The worker nod
 | ------------- | ----------------- | ------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- | ---------------- |
 | control-plane | peer              | microk8s-peer | Offer join url to peer control plane nodes and store clustering actions | write `join_url`, `remove_nodes` (leader), read `join_url` (follower) | write `hostname` |
 | worker        | peer              | microk8s-peer | Unused                                                                  |                                                                       |                  |
-| control-plane | microk8s-provides | microk8s-info | Offer join url to worker nodes                                          | write `join_url`                                                      | read `hostname`  |
-| worker        | microk8s          | microk8s-info | Retrieve join url from control plane                                    | read `join_url`                                                       | write `hostname` |
+| control-plane | workers           | microk8s-info | Offer join url to worker nodes                                          | write `join_url`                                                      | read `hostname`  |
+| worker        | control-plane     | microk8s-info | Retrieve join url from control plane                                    | read `join_url`                                                       | write `hostname` |
 
 ### Clustering
 
@@ -41,13 +41,13 @@ When deploying the charm with `role=""` or `role="control-plane"`, the charm wil
 
 ![control plane](./fsm/control-plane.png)
 
-- The leader unit generates and shares a `join_url` for joining other (control plane or worker) nodes to the cluster. The join_url is shared using the `peer` (follower units) and `microk8s-provides` (worker units) relations.
+- The leader unit generates and shares a `join_url` for joining other (control plane or worker) nodes to the cluster. The join_url is shared using the `peer` (follower units) and `workers` (worker units) relations.
 - All control plane units announce their hostname through the `peer` relation.
 - The leader unit takes care of removing nodes (using `microk8s remove-node --force`) after they have left the cluster.
 
 #### Worker
 
-When deploying the charm with `role="worker"`, the charm will deploy worker-only nodes. The nodes will wait for a `microk8s` relation to an existing microk8s control plane application.
+When deploying the charm with `role="worker"`, the charm will deploy worker-only nodes. The nodes will wait for a `control-plane` relation to an existing microk8s control plane application.
 
 ![worker](./fsm/worker.png)
 

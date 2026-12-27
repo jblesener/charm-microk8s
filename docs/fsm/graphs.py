@@ -104,14 +104,14 @@ r = graphviz.Digraph("microk8s relations", filename=DIR / "relations", format="p
 r.attr(rankdir="LR", size="20,30")
 
 r.attr("node", shape="none")
-r.node("", "Charm relations\tjuju integrate microk8s:microk8s-provides microk8s-worker:microk8s")
+r.node("", "Charm relations\tjuju integrate microk8s:workers microk8s-worker:control-plane")
 
 r.attr("node", shape="circle")
 r.node("cp", "microk8s\n\nrole=control-plane")
 r.node("w", "microk8s-worker\n\nrole=worker")
 
 r.edge("cp", "cp", "peer (microk8s-peer)\nannounce hostnames of all peers)")
-r.edge("cp", "w", "microk8s-provides (microk8s-info)\ncontrol-plane offer join_url to worker nodes")
-r.edge("w", "cp", "microk8s (microk8s-info)\nworkers announce hostnames")
+r.edge("cp", "w", "workers (microk8s-info)\ncontrol-plane offer join_url to worker nodes")
+r.edge("w", "cp", "control-plane (microk8s-info)\nworkers announce hostnames")
 
 r.render(cleanup=True)
