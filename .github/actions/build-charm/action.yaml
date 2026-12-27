@@ -9,6 +9,15 @@ outputs:
 runs:
   using: composite
   steps:
+    # The pack action ignores lxd-channel when the runner already has LXD. Ubuntu 26.04
+    # containers need a newer LXD than 5.0, whose AppArmor rules break their systemd services.
+    - name: Update preinstalled LXD
+      shell: bash
+      run: |
+        if snap list lxd; then
+          sudo snap refresh lxd --channel=6/stable
+        fi
+
     - name: Build charm
       id: pack
       uses: canonical/craft-actions/charmcraft/pack@main
