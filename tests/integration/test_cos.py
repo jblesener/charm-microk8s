@@ -40,6 +40,10 @@ def wait_for_unrelated_grafana_agent(juju: jubilant.Juju):
 
 
 def test_cos(juju: jubilant.Juju, charm_config: dict):
+    # snapd can be too slow to answer grafana-agent while COS Lite starts on the same host, which
+    # fails its hook. Retry failed hooks, like Juju does by default, as CI disables it.
+    juju.model_config({"automatically-retry-hooks": True})
+
     # deploy microk8s
     if "microk8s" not in juju.status().apps:
         deploy_microk8s(
@@ -96,7 +100,10 @@ def test_cos(juju: jubilant.Juju, charm_config: dict):
             juju.integrate("grafana-agent", "loki")
             juju.integrate("grafana-agent", "grafana")
 
-            wait_for_apps(juju, ["microk8s", "grafana-agent"], timeout=20 * 60)
+            # Do not stop at a failed hook, as Juju retries it
+            wait_for_apps(
+                juju, ["microk8s", "grafana-agent"], timeout=20 * 60, raise_on_error=False
+            )
 
             rc, hostname, stderr = run_unit(juju, microk8s_unit, "hostname")
             assert rc == 0, f"failed to retrieve unit hostname: {stderr}"
