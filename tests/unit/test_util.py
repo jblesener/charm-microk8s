@@ -174,3 +174,20 @@ def test_ensure_snap_service_call(run: mock.MagicMock, sleep: mock.MagicMock):
     run.side_effect = [subprocess.TimeoutExpired("snap", 120), "result"]
     assert util.ensure_snap_service_call(["echo"]) == "result"
     assert run.mock_calls == [watch, mock.call(["echo"])]
+
+
+@pytest.mark.parametrize(
+    "uid_map, expected",
+    [
+        ("         0          0 4294967295\n", False),
+        ("         0    1000000 1000000000\n", True),
+        ("         0    1000000      65536\n     65536    2000000      65536\n", True),
+        ("", False),
+    ],
+)
+def test_is_unprivileged_container(uid_map: str, expected: bool):
+    with mock.patch("pathlib.Path.read_text", autospec=True, return_value=uid_map):
+        assert util.is_unprivileged_container() is expected
+
+    with mock.patch("pathlib.Path.read_text", autospec=True, side_effect=OSError):
+        assert util.is_unprivileged_container() is False

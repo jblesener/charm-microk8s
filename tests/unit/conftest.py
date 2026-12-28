@@ -54,6 +54,7 @@ def e():
     e.microk8s.get_kubernetes_version.return_value = "fakeversion"
     e.microk8s.get_unit_status.return_value = ActiveStatus("fakestatus")
     e.gethostname.return_value = "fakehostname"
+    e.util.is_unprivileged_container.return_value = False
 
     yield e
 

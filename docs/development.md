@@ -107,6 +107,17 @@ juju debug-log
 juju debug-log --include unit-microk8s-3
 ```
 
+#### LXD profile
+
+MicroK8s only runs in privileged LXD containers, so the charm has an [LXD profile](../lxd-profile.yaml). Juju adds the profile to a container that is already running in two cases: the first time that the charm is deployed from Charmhub in a model, and when it is deployed to an existing machine. A running container does not become privileged until it restarts, so the charm restarts it once during the installation.
+
+If that does not help, the unit is blocked with the message `LXD profile is not applied, restart the LXD container of this unit`. This is expected with Juju 4.1.0, which does not add the profile at all. Otherwise, check that the profile is there, and restart the container. The charm continues at the next `update-status` event, or earlier if Juju runs the `start` hook:
+
+```bash
+lxc config show --expanded juju-77cee6-0 | grep security.privileged
+lxc restart juju-77cee6-0
+```
+
 #### Relation data
 
 For more details, see https://canonical.com/juju/docs/ops/latest/. The important details

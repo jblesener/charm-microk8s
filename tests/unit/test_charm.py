@@ -3,6 +3,7 @@
 #
 
 import subprocess
+from pathlib import Path
 from unittest import mock
 
 import ops
@@ -10,6 +11,7 @@ import ops.testing
 import pytest
 from ops.model import BlockedStatus, WaitingStatus
 
+from charm import LXD_PROFILE_MESSAGE
 from conftest import Environment
 
 
@@ -68,6 +70,62 @@ def test_block_on_invalid_channel(e: Environment):
 
     assert isinstance(e.harness.charm.model.unit.status, ops.model.BlockedStatus)
     e.microk8s.install.assert_not_called()
+
+
+@pytest.mark.parametrize("role", ["worker", ""])
+def test_install_restarts_unprivileged_container(role: str, e: Environment, tmp_path: Path):
+    e.util.is_unprivileged_container.return_value = True
+    e.util.charm_dir.return_value = tmp_path
+    e.harness.update_config({"role": role})
+    e.harness.set_leader(True)
+    e.harness.begin()
+
+    # restart once, before anything is installed
+    with pytest.raises(SystemExit):
+        e.harness.charm.on.install.emit()
+    assert e.harness.reboot_count == 1
+    e.util.install_required_packages.assert_not_called()
+    assert not e.harness.charm._state.joined
+
+    # Juju runs the hook again after the restart, and the container is privileged
+    e.util.is_unprivileged_container.return_value = False
+    e.harness.charm.on.install.emit()
+    assert e.harness.reboot_count == 1
+    e.microk8s.install.assert_called_once_with("1.35/stable")
+    assert e.harness.charm._state.installed
+    assert e.harness.charm._state.joined == (role != "worker")
+
+
+@pytest.mark.parametrize("role", ["worker", ""])
+def test_install_blocks_without_lxd_profile(role: str, e: Environment, tmp_path: Path):
+    e.util.is_unprivileged_container.return_value = True
+    e.util.charm_dir.return_value = tmp_path
+    e.harness.update_config({"role": role})
+    e.harness.set_leader(True)
+    e.harness.begin()
+
+    # block if the restart does not help, and do not restart again
+    with pytest.raises(SystemExit):
+        e.harness.charm.on.install.emit()
+    e.harness.charm.on.install.emit()
+    e.harness.charm.on.start.emit()
+    e.harness.charm.on.update_status.emit()
+    assert e.harness.reboot_count == 1
+    assert e.harness.charm.unit.status == BlockedStatus(LXD_PROFILE_MESSAGE)
+    e.microk8s.install.assert_not_called()
+
+    # changing the configuration does not hide the problem
+    e.harness.update_config({"containerd_no_proxy": "fakenoproxy"})
+    assert e.harness.charm.unit.status == BlockedStatus(LXD_PROFILE_MESSAGE)
+    e.microk8s.install.assert_not_called()
+
+    # install after somebody restarts the container
+    e.util.is_unprivileged_container.return_value = False
+    e.harness.charm.on.update_status.emit()
+    e.microk8s.install.assert_called_once_with("1.35/stable")
+    assert e.harness.reboot_count == 1
+    assert e.harness.charm._state.joined == (role != "worker")
+    assert not isinstance(e.harness.charm.unit.status, BlockedStatus)
 
 
 def test_remove(e: Environment):

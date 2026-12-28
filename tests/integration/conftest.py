@@ -48,6 +48,7 @@ def deploy_microk8s(
     num_units: int = 1,
     series: str = "",
     extra_config: dict | None = None,
+    to: str | None = None,
 ):
     deploy_config = {**charm_config}
     if extra_config:
@@ -60,7 +61,9 @@ def deploy_microk8s(
         config=deploy_config,
         channel=config.MK8S_CHARM_CHANNEL or None,
         base=base_for_series(series),
-        constraints=_constraints(config.MK8S_CONSTRAINTS),
+        # the machine already has constraints when deploying to an existing one
+        constraints=None if to else _constraints(config.MK8S_CONSTRAINTS),
+        to=to,
     )
 
 

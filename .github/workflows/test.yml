@@ -87,6 +87,66 @@ jobs:
           name: Cluster - ${{ matrix.control_plane}}cp${{ matrix.workers}}w - ${{ matrix.series }} - juju ${{ matrix.juju }}
           path: artifacts/
 
+  test-existing-machine:
+    name: Existing machine - ${{ matrix.series }} - juju ${{ matrix.juju }}
+    runs-on: ubuntu-latest
+    needs: build
+    # Juju 4.1.0 does not apply charm LXD profiles, so MicroK8s cannot install.
+    continue-on-error: ${{ matrix.juju == 4 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        series: [jammy, noble]
+        juju: [3.6, 4]
+    steps:
+      - name: Checking out repo
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+      # - name: Setup tmate session
+      #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
+      - name: Configure pytest-operator
+        uses: charmed-kubernetes/actions-operator@ea90ed489690bf3b1c1fcca6ac5f9edab70aecb0 # main
+        with:
+          provider: lxd
+          lxd-channel: 5.0/stable
+          juju-channel: ${{ matrix.juju }}/stable
+      - name: Add user to lxd group
+        run: sudo usermod -a -G lxd $USER
+      - name: Fetch charm
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: microk8s-ng-charms
+          path: build
+      - name: Select test charm
+        uses: ./.github/actions/select-test-charm
+        with:
+          series: ${{ matrix.series }}
+      - name: Install tox
+        run: |
+          pip3 install tox
+      - name: Run integration tests
+        run: |
+          juju add-model testing
+          export MK8S_SERIES='${{ matrix.series }}'
+          export MK8S_CHARM=./build/microk8s-ng.charm
+          export MK8S_CHARM_CHANNEL=''
+          case '${{ matrix.juju }}' in
+            4*) tox_env=integration-4 ;;
+            *) tox_env=integration-3 ;;
+          esac
+          sg lxd -c "tox -e ${tox_env} -- --model testing -k test_microk8s_existing_machine"
+      - name: Retrieve artifacts
+        if: always()
+        run: |
+          mkdir artifacts
+          juju debug-log -m testing --replay > artifacts/juju.log
+          juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Existing machine - ${{ matrix.series }} - juju ${{ matrix.juju }}
+          path: artifacts/
+
   test-traefik:
     name: Traefik - juju ${{ matrix.juju }}
     runs-on: ubuntu-latest
