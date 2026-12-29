@@ -154,7 +154,7 @@ def test_ensure_func(sleep: mock.MagicMock):
 
 
 def test_charm_dir():
-    assert (util.charm_dir() / "metadata.yaml").exists()
+    assert (util.charm_dir() / "charmcraft.yaml").exists()
     assert (util.charm_dir() / "src" / "charm.py").exists()
 
 

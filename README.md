@@ -67,7 +67,7 @@ kubectl --kubeconfig microk8s.kubeconfig get nodes
 
 ## Configuration
 
-Set options with `juju config microk8s <option>=<value>`. See [config.yaml](config.yaml) for the full descriptions.
+Set options with `juju config microk8s <option>=<value>`. See `config` in [charmcraft.yaml](charmcraft.yaml) for the full descriptions.
 
 | Option | Default | Description | Applies to |
 | --- | --- | --- | --- |
