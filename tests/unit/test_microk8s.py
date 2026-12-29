@@ -294,7 +294,9 @@ def test_microk8s_set_containerd_proxy_options(
     changed: bool,
     containerd_env_contents: str,
     tmp_path: Path,
+    caplog,
 ):
+    caplog.set_level("DEBUG")
     ensure_file.return_value = changed
     snap_data_dir.return_value = tmp_path
 
@@ -309,10 +311,13 @@ def test_microk8s_set_containerd_proxy_options(
     ensure_call.assert_not_called()
 
     # change config and restart service if something changed
-    microk8s.set_containerd_proxy_options("fake1", "fake2", "no-proxy")
+    http_proxy, https_proxy = "http://user:fakepw@fake1", "http://user:fakepw@fake2"
+    microk8s.set_containerd_proxy_options(http_proxy, https_proxy, "no-proxy")
+    assert "Set containerd http proxy configuration" in caplog.text
+    assert "fakepw" not in caplog.text
     ensure_block.assert_called_once_with(
         containerd_env_contents,
-        "http_proxy=fake1\nhttps_proxy=fake2\nno_proxy=no-proxy",
+        f"http_proxy={http_proxy}\nhttps_proxy={https_proxy}\nno_proxy=no-proxy",
         "# {mark} managed by microk8s charm",
     )
     ensure_file.assert_called_once_with(

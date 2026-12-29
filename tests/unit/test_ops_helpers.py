@@ -7,16 +7,16 @@ from unittest import mock
 import ops_helpers
 
 
-@mock.patch("subprocess.check_output")
-def test_get_unit_public_address(check_output: mock.MagicMock):
-    check_output.return_value = b"fakeaddr"
+@mock.patch("util.run")
+def test_get_unit_public_address(run: mock.MagicMock):
+    run.return_value.stdout = b"fakeaddr"
 
     assert ops_helpers.get_unit_public_address() == "fakeaddr"
-    check_output.assert_called_once_with(["unit-get", "public-address"])
+    run.assert_called_once_with(["unit-get", "public-address"], capture_output=True)
 
 
-@mock.patch("subprocess.check_output")
-def test_get_unit_public_address_exception(check_output: mock.MagicMock):
-    check_output.side_effect = subprocess.CalledProcessError(1, "fakecmd")
+@mock.patch("util.run")
+def test_get_unit_public_address_exception(run: mock.MagicMock):
+    run.side_effect = subprocess.CalledProcessError(1, "fakecmd")
 
     assert ops_helpers.get_unit_public_address() == "127.0.0.1"

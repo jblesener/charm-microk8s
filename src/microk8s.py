@@ -231,7 +231,8 @@ def set_containerd_proxy_options(http_proxy: str, https_proxy: str, no_proxy: st
         LOG.debug("No containerd proxy configuration specified")
         return
 
-    LOG.info("Set containerd http proxy configuration %s", proxy_config)
+    # do not log the values, proxy URLs can contain credentials
+    LOG.info("Set containerd http proxy configuration")
 
     path = snap_data_dir() / "args" / "containerd-env"
     containerd_env = path.read_text() if path.exists() else ""

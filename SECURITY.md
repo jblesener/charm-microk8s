@@ -38,5 +38,5 @@ Report vulnerabilities in other components to their own projects:
 - **Limit who can reach the Kubernetes API.** The charm opens port 16443, and `juju expose` makes it reachable from outside the model on clouds where Juju manages the firewall.
 - **Protect the kubeconfig.** The output of `microk8s config` and the file `/root/.kube/config` on control plane units give administrator access to the cluster.
 - **Limit access to the Juju model.** Anyone who can read the model configuration can read the registry credentials in `containerd_custom_registries`. Relation data holds the tokens that nodes use to join the cluster.
-- **Check logs before you share them.** The charm logs its proxy settings, including any password in the proxy URL. With debug logging on, it also logs the commands that it runs, including join tokens.
+- **Check logs before you share them.** The charm removes join tokens and passwords in URLs from the commands and output that it logs, but other programs, such as MicroK8s, write their own logs.
 - **LXD containers are less isolated.** On LXD, the charm uses a [profile](lxd-profile.yaml) that makes its containers privileged. Use virtual or physical machines for workloads that you do not trust.
