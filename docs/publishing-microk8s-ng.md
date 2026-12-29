@@ -5,7 +5,7 @@ Charmhub package name `microk8s-ng`. After those tests pass on `master`, the
 `Publish microk8s-ng charm` workflow publishes the tested charm artifacts to
 `latest/edge`.
 
-The committed `metadata.yaml` uses the `microk8s-ng` package name.
+The committed `charmcraft.yaml` uses the `microk8s-ng` package name.
 
 ## Charmhub setup
 

@@ -78,9 +78,7 @@ charm-microk8s:                     # Root directory
     - config.py                     # Integration tests configuration file
     - test_microk8s.py              # Integration tests (core charm functionality)
     - test_*.py                     # Integration tests
-- charmcraft.yaml                   # Charm charmcraft.yaml file
-- config.yaml                       # Defines charm configuration options
-- metadata.yaml                     # Charm metadata.yaml file
+- charmcraft.yaml                   # Charm metadata, integrations, configuration options and build
 - lxd-profile.yaml                  # LXD profile for the charm to work on LXD
 - tox.ini                           # CI and development tooling
 ```
