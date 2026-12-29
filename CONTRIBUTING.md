@@ -37,6 +37,18 @@ To run some of the unit tests, use pytest in the virtual environment from above:
 PYTHONPATH=lib:src pytest tests/unit/test_util.py
 ```
 
+### Dependencies
+
+- `requirements.txt` lists all packages that go into the charm, with exact versions. It must include indirect dependencies too, because Charmcraft installs only what is in this file.
+- `pyproject.toml` reads the runtime dependencies from `requirements.txt`, and lists the development and test tools.
+- `uv.lock` is generated from both. After you change either file, update it:
+
+```shell
+tox -e lock
+```
+
+`tox -e lint` fails if `uv.lock` is out of date, or if the versions in `requirements.txt` conflict. Dependabot does not update `uv.lock`, so run `tox -e lock` on its pull requests for Python packages before you merge them.
+
 ### Integration tests
 
 The integration tests deploy real clusters. They need Linux, LXD and a Juju 3.6 controller. Build the charm first, then for example:
