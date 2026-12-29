@@ -129,7 +129,7 @@ def test_ensure_func(sleep: mock.MagicMock):
     # other exceptions are raised
     m.side_effect = ValueError("some error")
     with pytest.raises(ValueError):
-        util._ensure_func(m, args, kwargs, retry_on=KeyError, backoff=20)
+        util.ensure_func(m, args, kwargs, retry_on=KeyError, backoff=20)
 
     m.assert_called_once_with(*args, **kwargs)
     sleep.assert_not_called()
@@ -137,7 +137,7 @@ def test_ensure_func(sleep: mock.MagicMock):
     # eventually succeeds (side effect raises 5 exceptions, then succeeds)
     m.reset_mock()
     m.side_effect = [ValueError("some error")] * 5 + ["retval"]
-    r = util._ensure_func(m, args, kwargs, retry_on=ValueError, backoff=20)
+    r = util.ensure_func(m, args, kwargs, retry_on=ValueError, backoff=20)
     assert m.mock_calls == [mock.call(*args, **kwargs)] * 6
     assert sleep.mock_calls == [mock.call(20)] * 5
     assert r == "retval"
@@ -147,7 +147,7 @@ def test_ensure_func(sleep: mock.MagicMock):
     m.reset_mock()
     m.side_effect = [ValueError("some error")] * 5
     with pytest.raises(ValueError):
-        util._ensure_func(m, args, kwargs, retry_on=ValueError, max_retries=3, backoff=20)
+        util.ensure_func(m, args, kwargs, retry_on=ValueError, max_retries=3, backoff=20)
 
     assert m.mock_calls == [mock.call(*args, **kwargs)] * 3
     assert sleep.mock_calls == [mock.call(20)] * 2

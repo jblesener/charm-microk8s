@@ -26,52 +26,66 @@ def test_microk8s_install(ensure_call: mock.MagicMock):
     )
 
 
+@mock.patch("microk8s.wait_ready")
 @mock.patch("util.ensure_call")
 @mock.patch("microk8s.get_kubernetes_version")
-def test_microk8s_upgrade(get_kubernetes_version: mock.MagicMock, ensure_call: mock.MagicMock):
+def test_microk8s_upgrade(
+    get_kubernetes_version: mock.MagicMock,
+    ensure_call: mock.MagicMock,
+    wait_ready: mock.MagicMock,
+):
     after_refresh = mock.Mock()
+    wait_ready.side_effect = ensure_call.wait_ready
     get_kubernetes_version.return_value = "1.29.10"
 
     microk8s.upgrade("1.32/stable", after_refresh=after_refresh)
 
     assert ensure_call.mock_calls == [
         mock.call(["snap", "refresh", "microk8s", "--channel", "1.30/stable"]),
-        mock.call(["microk8s", "status", "--wait-ready", "--timeout=30"], capture_output=True),
+        mock.call.wait_ready(),
         mock.call(["snap", "refresh", "microk8s", "--channel", "1.31/stable"]),
-        mock.call(["microk8s", "status", "--wait-ready", "--timeout=30"], capture_output=True),
+        mock.call.wait_ready(),
         mock.call(["snap", "refresh", "microk8s", "--channel", "1.32/stable"]),
-        mock.call(["microk8s", "status", "--wait-ready", "--timeout=30"], capture_output=True),
+        mock.call.wait_ready(),
     ]
     assert after_refresh.call_count == 3
 
 
+@mock.patch("microk8s.wait_ready")
 @mock.patch("util.ensure_call")
 @mock.patch("microk8s.get_kubernetes_version")
 def test_microk8s_upgrade_same_channel(
-    get_kubernetes_version: mock.MagicMock, ensure_call: mock.MagicMock
+    get_kubernetes_version: mock.MagicMock,
+    ensure_call: mock.MagicMock,
+    wait_ready: mock.MagicMock,
 ):
     get_kubernetes_version.return_value = "1.34.1"
+    wait_ready.side_effect = ensure_call.wait_ready
 
     microk8s.upgrade("1.34/stable")
 
     assert ensure_call.mock_calls == [
         mock.call(["snap", "refresh", "microk8s", "--channel", "1.34/stable"]),
-        mock.call(["microk8s", "status", "--wait-ready", "--timeout=30"], capture_output=True),
+        mock.call.wait_ready(),
     ]
 
 
+@mock.patch("microk8s.wait_ready")
 @mock.patch("util.ensure_call")
 @mock.patch("microk8s.get_kubernetes_version")
 def test_microk8s_upgrade_direct_when_current_version_unknown(
-    get_kubernetes_version: mock.MagicMock, ensure_call: mock.MagicMock
+    get_kubernetes_version: mock.MagicMock,
+    ensure_call: mock.MagicMock,
+    wait_ready: mock.MagicMock,
 ):
     get_kubernetes_version.return_value = None
+    wait_ready.side_effect = ensure_call.wait_ready
 
     microk8s.upgrade("1.36/stable")
 
     assert ensure_call.mock_calls == [
         mock.call(["snap", "refresh", "microk8s", "--channel", "1.36/stable"]),
-        mock.call(["microk8s", "status", "--wait-ready", "--timeout=30"], capture_output=True),
+        mock.call.wait_ready(),
     ]
 
 
@@ -106,12 +120,34 @@ def test_microk8s_uninstall(ensure_call: mock.MagicMock):
     ensure_call.assert_called_once_with(["snap", "remove", "microk8s", "--purge"])
 
 
-@mock.patch("util.ensure_call")
-def test_microk8s_wait_ready(ensure_call: mock.MagicMock):
+STATUS = mock.call(["microk8s", "status", "--wait-ready", "--timeout=5"], capture_output=True)
+IS_ACTIVE = mock.call(
+    ["systemctl", "is-active", "snap.microk8s.daemon-kubelite"], check=False, capture_output=True
+)
+START = mock.call(["snap", "start", "microk8s.daemon-kubelite"], check=False)
+
+
+@mock.patch("util.run")
+def test_microk8s_wait_ready(run: mock.MagicMock):
     microk8s.wait_ready(timeout=5)
-    ensure_call.assert_called_once_with(
-        ["microk8s", "status", "--wait-ready", "--timeout=5"], capture_output=True
-    )
+    assert run.mock_calls == [STATUS]
+
+
+@pytest.mark.parametrize(
+    "state, start",
+    [(b"inactive\n", [START]), (b"active\n", []), (b"activating\n", []), (b"failed\n", [START])],
+)
+@mock.patch("time.sleep")
+@mock.patch("util.run")
+def test_microk8s_wait_ready_starts_stopped_kubelite(
+    run: mock.MagicMock, sleep: mock.MagicMock, state: bytes, start: list
+):
+    error = subprocess.CalledProcessError(1, "microk8s status")
+    is_active = mock.MagicMock(stdout=state)
+    run.side_effect = [error, is_active, *[None for _ in start], None]
+
+    microk8s.wait_ready(timeout=5)
+    assert run.mock_calls == [STATUS, IS_ACTIVE, *start, STATUS]
 
 
 @mock.patch("microk8s.snap_data_dir")
