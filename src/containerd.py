@@ -138,7 +138,12 @@ def parse_registries(json_str: str) -> List[Registry]:
     except json.JSONDecodeError as e:
         raise ValueError(f"not valid JSON: {e}") from e
 
-    return RegistryConfigs(registries=parsed).registries
+    try:
+        return RegistryConfigs(registries=parsed).registries
+    except pydantic.ValidationError as e:
+        # the messages can contain parts of a URL with credentials, so only use the error types
+        errors = [f"{'.'.join(map(str, err['loc']))} ({err['type']})" for err in e.errors()]
+        raise ValueError(f"not a valid configuration: {', '.join(errors)}") from None
 
 
 def ensure_registry_configs(registries: List[Registry]):
@@ -146,13 +151,14 @@ def ensure_registry_configs(registries: List[Registry]):
     restart containerd service if needed"""
     auth_config = {}
     for r in registries:
-        LOG.info("Configure registry %s (%s)", r.host, r.url)
+        # do not log the URL, it can contain credentials
+        LOG.info("Configure registry %s", r.host)
 
         r.ensure_certificates()
         util.ensure_file(r.get_hosts_toml_path(), tomli_w.dumps(r.get_hosts_toml()), 0o600, 0, 0)
 
         if r.username and r.password:
-            LOG.debug("Configure username and password for %s (%s)", r.url, r.host)
+            LOG.debug("Configure username and password for %s", r.host)
             auth_config.update(**r.get_auth_config())
 
     if not auth_config:

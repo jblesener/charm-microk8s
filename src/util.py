@@ -3,20 +3,100 @@
 #
 import logging
 import os
+import re
 import shlex
 import subprocess
 import time
 from pathlib import Path
+from typing import List, Union
 
 LOG = logging.getLogger(__name__)
 
+# absolute paths of the programs that the charm runs as root, so that they do not depend on PATH
+EXECUTABLES = {
+    "apt-get": "/usr/bin/apt-get",
+    "microk8s": "/snap/bin/microk8s",
+    "openssl": "/usr/bin/openssl",
+    "snap": "/usr/bin/snap",
+    "systemctl": "/usr/bin/systemctl",
+}
 
-def run(*args, **kwargs) -> subprocess.CompletedProcess:
-    """log and run command"""
-    kwargs.setdefault("check", True)
 
-    LOG.debug("Execute: %s (args=%s, kwargs=%s)", shlex.join(args[0]), args, kwargs)
-    return subprocess.run(*args, **kwargs)
+def _join_secrets(cmd: List[str]) -> List[str]:
+    """return the cluster join tokens in the arguments of a command"""
+    secrets = []
+    for previous, arg in zip(cmd, cmd[1:]):
+        if previous == "--token":
+            secrets.append(arg)
+        elif previous == "join":
+            # host:port/token or host:port/token/fingerprint
+            secrets.extend(arg.split("/")[1:])
+
+    return [secret for secret in secrets if secret]
+
+
+def _redact(text: Union[str, bytes, None], secrets: List[str]) -> Union[str, bytes, None]:
+    """return a copy of text without the secrets, and without credentials in URLs"""
+    if not text:
+        return text
+    if isinstance(text, bytes):
+        return _redact(text.decode(errors="surrogateescape"), secrets).encode(
+            errors="surrogateescape"
+        )
+
+    for secret in secrets:
+        text = text.replace(secret, "[redacted]")
+    return re.sub(r"://[^/\s]+@", "://[redacted]@", text)
+
+
+def _printable(output: Union[str, bytes, None]) -> str:
+    """return the output of a command as text that juju-log accepts"""
+    if isinstance(output, bytes):
+        output = output.decode(errors="replace")
+    return (output or "").replace("\0", "").strip()
+
+
+def run(cmd: List[str], **kwargs) -> subprocess.CompletedProcess:
+    """log and run command. secrets are removed from the logs and from any exception. the input and
+    the environment are never logged, and neither is stdout if the caller captures the output"""
+    check = kwargs.pop("check", True)
+    log_output = not kwargs.keys() & {"capture_output", "stdout", "stderr"}
+    if log_output:
+        kwargs["capture_output"] = True
+
+    secrets = _join_secrets(cmd)
+    cmd = [EXECUTABLES.get(cmd[0], cmd[0]), *cmd[1:]]
+    safe_cmd = [_redact(arg, secrets) for arg in cmd]
+    safe_cmd_str = shlex.join(safe_cmd)
+
+    LOG.debug("Execute: %s", safe_cmd_str)
+    timeout = None
+    try:
+        p = subprocess.run(cmd, check=False, **kwargs)
+        returncode, stdout, stderr = p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as e:
+        timeout = e.timeout
+        returncode, stdout, stderr = None, e.stdout, e.stderr
+
+    stdout, stderr = _redact(stdout, secrets), _redact(stderr, secrets)
+
+    # same levels that Juju uses for the output of a hook
+    if log_output and stdout:
+        LOG.debug("Output of %s: %s", safe_cmd_str, _printable(stdout))
+    if returncode:
+        LOG.warning(
+            "Command %s failed (return code %d): %s", safe_cmd_str, returncode, _printable(stderr)
+        )
+    elif log_output and stderr:
+        LOG.warning("Error output of %s: %s", safe_cmd_str, _printable(stderr))
+
+    # do not raise the exceptions of subprocess.run, because they contain the original command
+    if timeout is not None:
+        raise subprocess.TimeoutExpired(safe_cmd, timeout, stdout, stderr)
+    if check and returncode:
+        raise subprocess.CalledProcessError(returncode, safe_cmd, stdout, stderr)
+
+    return p
 
 
 def install_required_packages():

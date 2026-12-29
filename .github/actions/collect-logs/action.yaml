@@ -1,0 +1,9 @@
+name: Collect MicroK8s logs
+description: Save the state and the logs of MicroK8s from all LXD containers in artifacts/
+
+runs:
+  using: composite
+  steps:
+    - name: Collect MicroK8s logs
+      shell: bash
+      run: ${{ github.action_path }}/collect-logs.sh artifacts

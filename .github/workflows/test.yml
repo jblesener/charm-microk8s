@@ -80,6 +80,9 @@ jobs:
           mkdir artifacts
           juju debug-log -m testing --replay > artifacts/juju.log
           juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Collect MicroK8s logs
+        if: failure()
+        uses: ./.github/actions/collect-logs
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -140,6 +143,9 @@ jobs:
           mkdir artifacts
           juju debug-log -m testing --replay > artifacts/juju.log
           juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Collect MicroK8s logs
+        if: failure()
+        uses: ./.github/actions/collect-logs
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -200,6 +206,9 @@ jobs:
           mkdir artifacts
           juju debug-log -m testing --replay > artifacts/juju.log
           juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Collect MicroK8s logs
+        if: failure()
+        uses: ./.github/actions/collect-logs
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -260,6 +269,9 @@ jobs:
           mkdir artifacts
           juju debug-log -m testing --replay > artifacts/juju.log
           juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Collect MicroK8s logs
+        if: failure()
+        uses: ./.github/actions/collect-logs
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -320,6 +332,9 @@ jobs:
           mkdir artifacts
           juju debug-log -m testing --replay > artifacts/juju.log
           juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Collect MicroK8s logs
+        if: failure()
+        uses: ./.github/actions/collect-logs
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -380,6 +395,9 @@ jobs:
           mkdir artifacts
           juju debug-log -m testing --replay > artifacts/juju.log
           juju status -m testing --format yaml > artifacts/juju.yaml
+      - name: Collect MicroK8s logs
+        if: failure()
+        uses: ./.github/actions/collect-logs
       - name: Upload artifacts
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

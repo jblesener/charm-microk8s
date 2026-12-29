@@ -1,6 +1,8 @@
 #
 # Copyright 2023 Canonical, Ltd.
 #
+import json
+import traceback
 from pathlib import Path
 from unittest import mock
 
@@ -173,6 +175,38 @@ def test_registry_get_hosts_toml(
 def test_parse_registries_exception(config: str):
     with pytest.raises(ValueError):
         containerd.parse_registries(config)
+
+
+@pytest.mark.parametrize(
+    "registry",
+    [
+        # pydantic shows the end of this URL in the error message
+        {"url": "https://user:a/fakepw@fakeurl:x"},
+        {"url": "https://user:fakepw@fakeurl:99999"},
+        {"url": "https://fakeurl", "password": ["fakepw"]},
+        {"url": "https://fakeurl", "unknown": "fakepw"},
+    ],
+)
+def test_parse_registries_exception_has_no_secrets(registry: dict):
+    with pytest.raises(ValueError, match=r"registries\.0\.") as exc_info:
+        containerd.parse_registries(json.dumps([registry]))
+
+    assert "fakepw" not in "".join(traceback.format_exception(None, exc_info.value, exc_info.tb))
+
+
+@mock.patch("util.ensure_call")
+@mock.patch("util.ensure_file")
+@mock.patch("microk8s.snap_data_dir")
+def test_ensure_registry_configs_does_not_log_secrets(
+    snap_data_dir: mock.MagicMock, _: mock.MagicMock, __: mock.MagicMock, tmp_path: Path, caplog
+):
+    snap_data_dir.return_value = tmp_path
+    caplog.set_level("DEBUG")
+    containerd.ensure_registry_configs(
+        [containerd.Registry(url="https://u:fakepw@fakeurl", username="u", password="fakepw")]
+    )
+    assert "Configure registry fakeurl" in caplog.text
+    assert "fakepw" not in caplog.text
 
 
 def test_parse_registries():
