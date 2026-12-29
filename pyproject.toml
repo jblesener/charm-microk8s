@@ -1,3 +1,42 @@
+[project]
+name = "microk8s-ng"
+version = "0"  # not used: Charmhub assigns the revisions
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[dependency-groups]
+dev = [
+    "black==26.10.1",
+    "codespell==2.2.4",
+    "flake8==6.0.0",
+    "graphviz==0.21",
+    "isort==5.12.0",
+    "licenseheaders==0.8.8",
+    "uv==0.14.0",
+]
+test = [
+    "coverage[toml]==7.2.5",
+    "jubilant>=1.11,<2",
+    "pytest==9.0.3",
+]
+
+# The charm is built from requirements.txt, so that file is the only list of runtime
+# dependencies. Setuptools is only used to read it: the charm is not a Python package.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.uv]
+package = false
+# Without this, uv caches the dependencies and misses changes to requirements.txt.
+cache-keys = [{ file = "pyproject.toml" }, { file = "requirements.txt" }]
+
 # Testing tools configuration
 [tool.coverage.run]
 branch = true
@@ -8,7 +47,7 @@ show_missing = true
 # Formatting tools configuration
 [tool.black]
 line-length = 100
-target-version = ["py38"]
+target-version = ["py310", "py311", "py312", "py313", "py314"]
 
 [tool.codespell]
 skip = "docs,build,lib,venv,icon.svg,.tox,.git,.mypy_cache,.ruff_cache,.coverage,.venv"

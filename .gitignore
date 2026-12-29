@@ -5,6 +5,7 @@ build/
 .tox/
 .coverage
 __pycache__/
+*.egg-info/
 *.py[cod]
 .idea
 .vscode/

@@ -1,0 +1,32 @@
+version: 2
+
+updates:
+  # The charm is built from requirements.txt, which only the pip ecosystem updates. It does
+  # not update uv.lock, so run "tox -e lock" on its pull requests.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        update-types: [minor, patch]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    ignore:
+      # The grafana_agent charm library and src/containerd.py need pydantic 1.
+      - dependency-name: pydantic
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]

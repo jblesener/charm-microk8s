@@ -15,11 +15,11 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Check out code
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - name: Build charm
         uses: ./.github/actions/build-charm
       - name: Upload charm
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: microk8s-ng-charms
           path: ./*.charm
@@ -39,7 +39,7 @@ jobs:
         juju: [3.6, 4]
     steps:
       - name: Checking out repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       # - name: Setup tmate session
       #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
       - name: Configure pytest-operator
@@ -51,7 +51,7 @@ jobs:
       - name: Add user to lxd group
         run: sudo usermod -a -G lxd $USER
       - name: Fetch charm
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: microk8s-ng-charms
           path: build
@@ -82,7 +82,7 @@ jobs:
           juju status -m testing --format yaml > artifacts/juju.yaml
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Cluster - ${{ matrix.control_plane}}cp${{ matrix.workers}}w - ${{ matrix.series }} - juju ${{ matrix.juju }}
           path: artifacts/
@@ -100,7 +100,7 @@ jobs:
         juju: [3.6, 4]
     steps:
       - name: Checking out repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       # - name: Setup tmate session
       #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
       - name: Configure pytest-operator
@@ -112,7 +112,7 @@ jobs:
       - name: Add user to lxd group
         run: sudo usermod -a -G lxd $USER
       - name: Fetch charm
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: microk8s-ng-charms
           path: build
@@ -142,7 +142,7 @@ jobs:
           juju status -m testing --format yaml > artifacts/juju.yaml
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Existing machine - ${{ matrix.series }} - juju ${{ matrix.juju }}
           path: artifacts/
@@ -160,7 +160,7 @@ jobs:
         juju: [3.6, 4]
     steps:
       - name: Checking out repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       # - name: Setup tmate session
       #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
       - name: Configure pytest-operator
@@ -172,7 +172,7 @@ jobs:
       - name: Add user to lxd group
         run: sudo usermod -a -G lxd $USER
       - name: Fetch charm
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: microk8s-ng-charms
           path: build
@@ -202,7 +202,7 @@ jobs:
           juju status -m testing --format yaml > artifacts/juju.yaml
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Traefik - juju ${{ matrix.juju }}
           path: artifacts/
@@ -220,7 +220,7 @@ jobs:
         juju: [3.6, 4]
     steps:
       - name: Checking out repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       # - name: Setup tmate session
       #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
       - name: Configure pytest-operator
@@ -232,7 +232,7 @@ jobs:
       - name: Add user to lxd group
         run: sudo usermod -a -G lxd $USER
       - name: Fetch charm
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: microk8s-ng-charms
           path: build
@@ -262,7 +262,7 @@ jobs:
           juju status -m testing --format yaml > artifacts/juju.yaml
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Observability - juju ${{ matrix.juju }}
           path: artifacts/
@@ -280,7 +280,7 @@ jobs:
         juju: [3.6, 4]
     steps:
       - name: Checking out repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       # - name: Setup tmate session
       #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
       - name: Configure pytest-operator
@@ -292,7 +292,7 @@ jobs:
       - name: Add user to lxd group
         run: sudo usermod -a -G lxd $USER
       - name: Fetch charm
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: microk8s-ng-charms
           path: build
@@ -322,7 +322,7 @@ jobs:
           juju status -m testing --format yaml > artifacts/juju.yaml
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: CoreDNS - juju ${{ matrix.juju }}
           path: artifacts/
@@ -340,7 +340,7 @@ jobs:
         juju: [3.6, 4]
     steps:
       - name: Checking out repo
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       # - name: Setup tmate session
       #   uses: mxschmitt/action-tmate@c0afd6f790e3a5564914980036ebf83216678101 # v3
       - name: Configure pytest-operator
@@ -352,7 +352,7 @@ jobs:
       - name: Add user to lxd group
         run: sudo usermod -a -G lxd $USER
       - name: Fetch charm
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: microk8s-ng-charms
           path: build
@@ -382,7 +382,7 @@ jobs:
           juju status -m testing --format yaml > artifacts/juju.yaml
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: Ceph - juju ${{ matrix.juju }}
           path: artifacts/
