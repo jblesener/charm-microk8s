@@ -21,6 +21,7 @@ from ops.charm import (
     RelationDepartedEvent,
     RelationJoinedEvent,
     RemoveEvent,
+    StartEvent,
     UpdateStatusEvent,
     UpgradeCharmEvent,
 )
@@ -34,6 +35,8 @@ import microk8s
 import util
 
 LOG = logging.getLogger(__name__)
+
+LXD_PROFILE_MESSAGE = "LXD profile is not applied, restart the LXD container of this unit"
 
 
 class MicroK8sCharm(CharmBase):
@@ -66,6 +69,8 @@ class MicroK8sCharm(CharmBase):
             self.framework.observe(self.on.remove, self.on_remove)
             self.framework.observe(self.on.upgrade_charm, self.on_upgrade)
             self.framework.observe(self.on.install, self.on_install)
+            self.framework.observe(self.on.start, self.retry_install)
+            self.framework.observe(self.on.update_status, self.retry_install)
             self.framework.observe(self.on.update_status, self.update_status)
 
             # configuration
@@ -97,6 +102,8 @@ class MicroK8sCharm(CharmBase):
             self.framework.observe(self.on.install, self.open_ports)
             self.framework.observe(self.on.leader_elected, self.remove_departed_nodes)
             self.framework.observe(self.on.leader_elected, self.update_status)
+            self.framework.observe(self.on.start, self.retry_install)
+            self.framework.observe(self.on.update_status, self.retry_install)
             self.framework.observe(self.on.update_status, self.update_status)
             self.framework.observe(self.on.update_status, self.update_metrics_tls_auth)
 
@@ -199,6 +206,10 @@ class MicroK8sCharm(CharmBase):
         if self._state.installed:
             return
 
+        if util.is_unprivileged_container():
+            self._restart_container()
+            return
+
         self.unit.status = MaintenanceStatus("installing required packages")
         util.install_required_packages()
 
@@ -216,6 +227,36 @@ class MicroK8sCharm(CharmBase):
 
         self._state.installed = True
         self._state.joined = False
+
+    def _restart_container(self):
+        """restart the LXD container, so that the LXD profile of the charm takes full effect
+
+        When Juju has not downloaded the charm yet, it starts the container without the profile and
+        adds it shortly after. A running container does not become privileged until it restarts."""
+        marker = util.charm_dir() / ".restarted-for-lxd-profile"
+        if marker.exists():
+            LOG.error("the container is still not privileged after a restart")
+            self.unit.status = BlockedStatus(LXD_PROFILE_MESSAGE)
+            return
+
+        # not in the stored state, which is not saved when the machine restarts during a hook
+        marker.touch()
+        LOG.info("restarting the container to apply the LXD profile")
+        self.unit.status = MaintenanceStatus("restarting to apply the LXD profile")
+        # Juju runs the hook again after the restart
+        self.unit.reboot(now=True)
+
+    def retry_install(self, _: Union[StartEvent, UpdateStatusEvent]):
+        """install after the LXD profile was missing, once somebody has restarted the container"""
+        if self._state.installed or self.unit.status != BlockedStatus(LXD_PROFILE_MESSAGE):
+            return
+
+        if util.is_unprivileged_container():
+            return
+
+        self.unit.status = MaintenanceStatus("LXD profile is applied")
+        self.on.install.emit()
+        self.on.config_changed.emit()
 
     def config_ensure_role(self, _: ConfigChangedEvent):
         if self.config["role"] != self._state.role:
@@ -381,7 +422,7 @@ class MicroK8sCharm(CharmBase):
 
     def bootstrap_cluster(self, _: InstallEvent):
         # FIXME(neoaggelos): possible race condition if leadership changes during bootstrap
-        if self.unit.is_leader():
+        if self.unit.is_leader() and self._state.installed:
             self._state.joined = True
 
     def join_cluster(self, event: Union[RelationJoinedEvent, RelationChangedEvent]):

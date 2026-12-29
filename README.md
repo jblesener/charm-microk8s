@@ -149,6 +149,7 @@ If you know MicroK8s from `snap install microk8s`, note that:
 
 - There is no stable release yet, and only `amd64` machines are supported.
 - MicroK8s does not install on LXD with Juju 4.1.0.
+- On LXD, the charm may restart the container of a new unit once during the installation. See [LXD profile](docs/development.md#lxd-profile).
 - `role` cannot change after deployment. The units are blocked until you change it back.
 - MicroK8s is only upgraded when the charm is refreshed, and cannot be downgraded.
 - The charm does not coordinate upgrades between units, so several nodes can restart at the same time.

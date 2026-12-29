@@ -40,6 +40,17 @@ def install_required_packages():
             LOG.warning("failed to install package %s, charm may misbehave", package, exc_info=1)
 
 
+def is_unprivileged_container() -> bool:
+    """return True if root on this machine is not root on its host. MicroK8s cannot run like that"""
+    try:
+        # each line has the first ID in the container, the first ID on the host, and the length
+        _, host_uid, _ = Path("/proc/self/uid_map").read_text().split(maxsplit=2)
+        return int(host_uid) != 0
+    except (OSError, ValueError):
+        LOG.warning("could not read the user ID mapping of the machine", exc_info=1)
+        return False
+
+
 def ensure_file(
     file: Path, data: str, permissions: int = None, uid: int = None, gid: int = None
 ) -> bool:
