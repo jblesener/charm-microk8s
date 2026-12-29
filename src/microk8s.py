@@ -126,12 +126,36 @@ def upgrade(channel: str = charm_config.SNAP_CHANNEL, after_refresh: Callable[[]
             after_refresh()
 
 
+def _start_stopped_kubelite():
+    """start kubelite if it was left stopped
+
+    After a node joins a cluster, MicroK8s stops kubelite, restarts containerd and starts kubelite.
+    If containerd fails to restart, kubelite is never started again, and joining again is refused.
+    See https://github.com/canonical/microk8s/issues/5682"""
+    service = "snap.microk8s.daemon-kubelite"
+    result = util.run(["systemctl", "is-active", service], check=False, capture_output=True)
+    # failed if kubelite did not stop cleanly. The state is activating while systemd restarts it
+    if result.stdout.decode().strip() not in ("inactive", "failed"):
+        return
+
+    LOG.warning("kubelite is stopped, starting it")
+    util.run(["snap", "start", "microk8s.daemon-kubelite"], check=False)
+
+
+def _check_ready(timeout: int):
+    try:
+        util.run(
+            ["microk8s", "status", "--wait-ready", f"--timeout={timeout}"], capture_output=True
+        )
+    except subprocess.CalledProcessError:
+        _start_stopped_kubelite()
+        raise
+
+
 def wait_ready(timeout: int = 30):
     """`microk8s status --wait-ready`"""
     LOG.info("Wait for MicroK8s to become ready")
-    util.ensure_call(
-        ["microk8s", "status", "--wait-ready", f"--timeout={timeout}"], capture_output=True
-    )
+    util.ensure_func(_check_ready, [timeout], {}, subprocess.CalledProcessError)
 
 
 def uninstall():

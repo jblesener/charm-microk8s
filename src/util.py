@@ -94,7 +94,7 @@ def ensure_block(data: str, block: str, block_marker: str) -> str:
     return f"{data[:begin_index]}{marker_begin}{block}{data[end_index:]}"
 
 
-def _ensure_func(
+def ensure_func(
     f: callable, args: list, kwargs: dict, retry_on, max_retries: int = 10, backoff: int = 2
 ):
     """run a function until it does not raise one of the exceptions from retry_on"""
@@ -111,7 +111,7 @@ def _ensure_func(
 
 def ensure_call(*args, **kwargs) -> subprocess.CompletedProcess:
     """repeatedly run a command until it succeeds. any args are passed to subprocess.run"""
-    return _ensure_func(run, args, kwargs, subprocess.CalledProcessError)
+    return ensure_func(run, args, kwargs, subprocess.CalledProcessError)
 
 
 def _run_after_snap_services(*args, **kwargs) -> subprocess.CompletedProcess:
@@ -128,7 +128,7 @@ def _run_after_snap_services(*args, **kwargs) -> subprocess.CompletedProcess:
 def ensure_snap_service_call(*args, **kwargs) -> subprocess.CompletedProcess:
     """like `ensure_call`, for commands that restart snap services. these commands fail while snapd
     is still working on another service change, so wait for it to finish before each try"""
-    return _ensure_func(_run_after_snap_services, args, kwargs, subprocess.CalledProcessError)
+    return ensure_func(_run_after_snap_services, args, kwargs, subprocess.CalledProcessError)
 
 
 def charm_dir() -> Path:
